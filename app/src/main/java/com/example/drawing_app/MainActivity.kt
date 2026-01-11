@@ -3,10 +3,15 @@ package com.example.drawing_app
 import android.Manifest
 import android.app.Activity
 import android.app.Dialog
+import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.view.View
 import android.widget.ImageButton
 import android.widget.SeekBar
@@ -42,20 +47,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
             }
         }
 
-    val requestPermission: ActivityResultLauncher<Array<String>> =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { permissions ->
-            permissions.forEach {
-                val permissionName = it.key
-                val isGranted = it.value
-                if (isGranted && permissionName == Manifest.permission.READ_EXTERNAL_STORAGE) {
-                    Toast.makeText(this, "Permission granted", Toast.LENGTH_SHORT).show()
-                } else {
-                    if (permissionName == android.Manifest.permission.READ_EXTERNAL_STORAGE) {
-                        Toast.makeText(this, "Permission denied", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
+    private lateinit var saveButton: ImageButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,6 +80,9 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
 
         galleryButton = findViewById(R.id.galleryButton)
         galleryButton.setOnClickListener(this)
+
+        saveButton=findViewById(R.id.saveButton)
+        saveButton.setOnClickListener(this)
 
     }
 
@@ -151,6 +146,10 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
             R.id.galleryButton -> {
                 openGallery.launch("image/*")
             }
+            R.id.saveButton->{
+                val bitmap=getBitmapFromView(drawingView)
+                saveBitmap(bitmap)
+            }
         }
     }
 
@@ -168,6 +167,40 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
             })
         dialog.show()
     }
+    private fun getBitmapFromView(view: View): Bitmap {
+        val bitmap = Bitmap.createBitmap(
+            view.width,
+            view.height,
+            Bitmap.Config.ARGB_8888
+        )
+        val canvas = Canvas(bitmap)
+        view.draw(canvas)
+        return bitmap
+    }
+    private fun saveBitmap(bitmap: Bitmap) {
+        val filename = "Drawing_${System.currentTimeMillis()}.png"
+
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES)
+        }
+
+        val uri = contentResolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values
+        )
+
+        uri?.let {
+            val outputStream = contentResolver.openOutputStream(it)
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream!!)
+            outputStream.close()
+
+            Toast.makeText(this, "Drawing saved to Gallery", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+
 
 
 
